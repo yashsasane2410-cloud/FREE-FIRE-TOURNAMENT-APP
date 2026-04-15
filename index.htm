@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Arena Pro Max | Hyper Edition</title>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon: #00ff88; --blue: #00d2ff; --bg: #050810; --card: rgba(15, 23, 42, 0.95); }
+        * { box-sizing: border-box; font-family: 'Rajdhani', sans-serif; -webkit-tap-highlight-color: transparent; transition: 0.3s; }
+        body { margin: 0; background: var(--bg); color: #fff; padding-bottom: 90px; background-image: radial-gradient(circle at 50% 0%, #0a192f, #050810); background-attachment: fixed; }
+
+        /* Header & Coins */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: rgba(0,0,0,0.9); border-bottom: 2px solid var(--neon); position: sticky; top: 0; z-index: 1000; backdrop-filter: blur(10px); }
+        .coin-box { background: rgba(0,255,136,0.1); padding: 8px 15px; border-radius: 50px; border: 2px solid var(--neon); color: var(--neon); font-family: 'Orbitron'; font-weight: 900; }
+
+        /* Navigation */
+        .nav { position: fixed; bottom: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 15px; border-top: 2px solid var(--neon); z-index: 1000; }
+        .nav-item { font-size: 24px; opacity: 0.3; color: #fff; transition: 0.3s; }
+        .nav-item.active { opacity: 1; color: var(--neon); transform: translateY(-5px); text-shadow: 0 0 15px var(--neon); }
+
+        /* Cards & UI */
+        .view { display: none; padding: 15px; animation: fadeIn 0.4s ease-in; }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .t-card { background: linear-gradient(145deg, #111827, #020617); border-radius: 20px; margin-bottom: 20px; border: 1px solid rgba(0, 255, 136, 0.2); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.6); padding: 15px; }
+        .card-header { background: rgba(0,255,136,0.05); padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); margin: -15px -15px 15px -15px; }
+        .game-title { font-family: 'Orbitron'; font-weight: 900; color: var(--neon); font-size: 14px; text-transform: uppercase; }
+        .prize-tag { color: #facc15; font-weight: bold; font-family: 'Orbitron'; font-size: 16px; }
+
+        .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 15px; background: rgba(0,0,0,0.3); margin: -15px -15px 15px -15px; }
+        .info-box { text-align: center; background: rgba(255,255,255,0.02); padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05); }
+        .info-box small { display: block; font-size: 8px; color: #94a3b8; text-transform: uppercase; }
+        .info-box b { font-size: 12px; color: var(--blue); }
+
+        .slot-bar { width: 100%; height: 8px; background: #000; border-radius: 10px; margin: 15px 0 5px 0; overflow: hidden; }
+        .slot-fill { height: 100%; background: var(--neon); box-shadow: 0 0 10px var(--neon); transition: 0.5s; }
+
+        .btn-pro { width: 100%; padding: 15px; border: none; background: linear-gradient(90deg, var(--neon), var(--blue)); color: #000; font-weight: 900; border-radius: 15px; font-family: 'Orbitron'; cursor: pointer; text-transform: uppercase; }
+
+        /* Tabs */
+        .tab-bar { display: flex; background: rgba(255,255,255,0.05); border-radius: 12px; margin-bottom: 20px; padding: 5px; border: 1px solid rgba(255,255,255,0.1); }
+        .tab-btn { flex: 1; padding: 12px; text-align: center; font-size: 10px; border-radius: 10px; cursor: pointer; color: #777; font-family: 'Orbitron'; font-weight: bold; }
+        .tab-btn.active { color: #000; background: var(--neon); box-shadow: 0 0 15px var(--neon); }
+
+        /* Promo & Auth */
+        .promo-box { background: rgba(0,210,255,0.05); border: 1px dashed var(--blue); padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+        
+        .auth-tabs { display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #334; margin-bottom: 20px; }
+        .auth-tab { flex: 1; padding: 12px; font-family: 'Orbitron'; font-weight: bold; cursor: pointer; font-size: 12px; text-align: center; }
+
+        /* Modal Settings */
+        #modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 99999; padding: 15px; }
+        .modal-card { background: #0f172a; padding: 30px 20px; border-radius: 20px; border: 2px solid var(--neon); width: 100%; max-width: 360px; text-align: center; position: relative; box-shadow: 0 0 30px rgba(0,255,136,0.2); }
+        .close-btn { position: absolute; top: -10px; right: -10px; font-size: 20px; color: #fff; cursor: pointer; font-weight: bold; background: #ff4444; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px red; z-index: 10; }
+        
+        input { width: 100%; padding: 14px; margin: 10px 0; background: rgba(0,0,0,0.6); border: 1px solid #334; color: #fff; border-radius: 12px; outline: none; }
+
+        /* MAINTENANCE SCREEN */
+        #maintenance-screen { position: fixed; inset: 0; background: #000; z-index: 1000000; display: none; align-items: center; justify-content: center; flex-direction: column; padding: 20px; text-align: center; }
+        .m-icon { font-size: 60px; margin-bottom: 20px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.2); opacity: 0.5; } 100% { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="maintenance-screen">
+    <div class="m-icon">⚠️</div>
+    <h1 style="font-family:Orbitron; color:red; text-shadow:0 0 20px red; font-size:28px;">SYSTEM OFFLINE</h1>
+    <p style="color:var(--blue); font-weight:bold;">We are upgrading our servers.<br>Please check back shortly.</p>
+</div>
+
+<div id="auth-screen" style="position:fixed; inset:0; background:#000; z-index:10001; display:flex; align-items:center; justify-content:center; padding:20px;">
+    <div class="modal-card" style="padding: 30px;">
+        <div class="auth-tabs">
+            <div id="tab-login" class="auth-tab" style="background:var(--neon); color:#000;" onclick="setAuthMode(true)">LOGIN</div>
+            <div id="tab-signup" class="auth-tab" style="background:#000; color:#fff;" onclick="setAuthMode(false)">NEW USER</div>
+        </div>
+        
+        <input type="email" id="auth-email" placeholder="EMAIL ADDRESS">
+        <input type="password" id="auth-pass" placeholder="PASSWORD (MIN 6 CHARS)">
+        
+        <div id="reg-extra" style="display:none;">
+            <input type="text" id="refer-input" placeholder="ENTER REFERRAL CODE (OPTIONAL)">
+            <small style="color:var(--blue); font-size:10px;">Get Signup Bonus Instantly!</small>
+        </div>
+        
+        <button id="auth-btn" class="btn-pro" onclick="handleAuth()" style="margin-top:15px;">ENTER ARENA</button>
+        
+        <div style="margin-top:25px; border-top:1px solid #334; padding-top:20px;">
+            <p style="font-size:11px; color:gray; margin:0 0 10px 0;">FACING LOGIN ISSUE?</p>
+            <a href="#" id="login-tg-link" target="_blank" style="text-decoration:none; color:var(--blue); display:block; padding:12px; background:rgba(0,210,255,0.1); border:1px dashed var(--blue); border-radius:10px; font-weight:bold; font-size:12px;">✈️ ADMIN SUPPORT (TELEGRAM)</a>
+        </div>
+    </div>
+</div>
+
+<div id="app" style="display:none;">
+    <div class="header">
+        <div style="font-family:Orbitron; font-weight:900; color:var(--blue);">ARENA PRO MAX</div>
+        <div class="coin-box" onclick="showTab('wallet')">₹<span id="u-total">0</span></div>
+    </div>
+
+    <div id="view-home" class="view active">
+        <div id="banner-list"></div>
+        <h4 style="font-family:Orbitron; color:var(--neon); font-size:12px; margin:15px 0;">ACTIVE GAMES</h4>
+        <div id="cat-list" style="display:grid; grid-template-columns:1fr 1fr; gap:15px;"></div>
+    </div>
+
+    <div id="view-matches" class="view">
+        <button onclick="showTab('home')" style="border:none; background:none; color:var(--blue); font-weight:bold; margin-bottom:15px; font-size:14px;">← BACK TO GAMES</button>
+        <div class="tab-bar">
+            <div id="tab-upcoming" class="tab-btn active" onclick="setFilter('upcoming')">UPCOMING</div>
+            <div id="tab-ongoing" class="tab-btn" onclick="setFilter('ongoing')">ONGOING</div>
+            <div id="tab-completed" class="tab-btn" onclick="setFilter('completed')">RESULT</div>
+        </div>
+        <div id="m-list"></div>
+    </div>
+
+    <div id="view-wallet" class="view">
+        <div class="t-card" style="text-align:center;">
+            <div style="display:flex; justify-content:space-around; margin-bottom:20px;">
+                <div><small style="color:gray; font-weight:bold;">WINNING</small><br><b id="u-win" style="color:var(--neon); font-size:24px;">₹0</b></div>
+                <div style="width:1px; background:#334;"></div>
+                <div><small style="color:gray; font-weight:bold;">DEPOSIT</small><br><b id="u-dep" style="color:var(--blue); font-size:24px;">₹0</b></div>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button class="btn-pro" onclick="openDeposit()">DEPOSIT</button>
+                <button class="btn-pro" style="background:linear-gradient(90deg, #ff4444, #cc0000); color:#fff; box-shadow:0 0 15px rgba(255,0,0,0.4);" onclick="openWithdraw()">WITHDRAW</button>
+            </div>
+        </div>
+        <div class="promo-box">
+            <h5 style="margin:0 0 10px 0; color:var(--blue); font-family:Orbitron; font-size:10px;">REDEEM PROMO CODE</h5>
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="p-code" placeholder="ENTER CODE" style="margin:0;">
+                <button onclick="applyPromo()" style="padding:0 20px; border:none; background:var(--neon); color:#000; font-weight:bold; border-radius:12px;">APPLY</button>
+            </div>
+        </div>
+        <h4 style="font-family:Orbitron; color:var(--neon); font-size:12px;">TRANSACTION HISTORY</h4>
+        <div id="history-list"></div>
+    </div>
+
+    <div id="view-profile" class="view">
+        <div class="t-card" style="text-align:center;">
+            <h3 id="p-email" style="font-size:14px; margin-top:0;">---</h3>
+            <div style="background:rgba(0,255,136,0.05); padding:20px; border-radius:15px; border:1px solid var(--neon); margin:20px 0;">
+                <small style="color:gray; font-weight:bold;">REFER & EARN</small><br>
+                <b id="p-ref-disp" style="color:var(--neon); font-size:26px; font-family:Orbitron; letter-spacing:2px;">...</b><br>
+                <small style="color:var(--blue); font-size:10px;">Share code to get rewards</small>
+            </div>
+            <div style="border:1px dashed var(--blue); padding:15px; border-radius:15px;">
+                <p style="font-size:11px; color:var(--blue); margin-top:0; margin-bottom:10px;">SUPPORT & CHANNELS</p>
+                <a href="#" id="tg-chan" target="_blank" style="color:#fff; text-decoration:none; display:block; padding:12px; background:rgba(255,255,255,0.05); border-radius:10px; margin-bottom:10px; font-weight:bold;">✈️ TELEGRAM CHANNEL</a>
+                <a href="#" id="yt-chan" target="_blank" style="color:#fff; text-decoration:none; display:block; padding:12px; background:rgba(255,255,255,0.05); border-radius:10px; font-weight:bold;">📺 YOUTUBE CHANNEL</a>
+            </div>
+            <button class="btn-pro" style="margin-top:25px; background:none; border:1px solid red; color:red;" onclick="auth.signOut()">LOGOUT SESSION</button>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <div class="nav-item active" onclick="showTab('home', this)">🏠</div>
+        <div class="nav-item" onclick="showTab('wallet', this)">💳</div>
+        <div class="nav-item" onclick="showTab('profile', this)">👤</div>
+    </nav>
+</div>
+
+<div id="modal">
+    <div class="modal-card" id="m-wrapper">
+        <div class="close-btn" onclick="closeM()">×</div>
+        <div id="m-content"></div>
+    </div>
+</div>
+
+<script>
+// --- FIREBASE INITIALIZATION ---
+const firebaseConfig = { 
+    apiKey: "AIzaSyBsWma0BDnBglAqlaKLphPTwxMkwfdVgnQ", 
+    authDomain: "tournament-a0f7b.firebaseapp.com", 
+    databaseURL: "https://tournament-a0f7b-default-rtdb.firebaseio.com", 
+    projectId: "tournament-a0f7b", 
+    storageBucket: "tournament-a0f7b.firebasestorage.app", 
+    messagingSenderId: "669239618137", 
+    appId: "1:669239618137:web:b627cab2f493c38911df48" 
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.database();
+
+let uID = "", isLoginMode = true, currentCat = "", userWon = 0, sReward = 10, rReward = 10;
+
+// --- GLOBAL CONFIG (MAINTENANCE, LINKS & REWARDS) ---
+db.ref('app_config').on('value', s => {
+    const d = s.val() || {};
+    
+    // Maintenance Mode Check
+    if(d.maintenance === true) {
+        document.getElementById('maintenance-screen').style.display = 'flex';
+    } else {
+        document.getElementById('maintenance-screen').style.display = 'none';
+    }
+
+    if(document.getElementById('tg-chan')) document.getElementById('tg-chan').href = d.tg_link || "#";
+    if(document.getElementById('yt-chan')) document.getElementById('yt-chan').href = d.yt_link || "#";
+    if(document.getElementById('login-tg-link')) document.getElementById('login-tg-link').href = d.tg_link || "#";
+});
+
+// Fetch Referral Rewards from Admin Settings
+db.ref('settings').on('value', s => {
+    if(s.exists()) {
+        sReward = s.val().signupBonus || 10;
+        rReward = s.val().referBonus || 10;
+    }
+});
+
+// --- AUTH LISTENER ---
+auth.onAuthStateChanged(user => {
+    if (user) {
+        uID = user.uid;
+        document.getElementById('auth-screen').style.display='none';
+        document.getElementById('app').style.display='block';
+        initApp(user);
+    } else { 
+        document.getElementById('app').style.display='none'; 
+        document.getElementById('auth-screen').style.display='flex'; 
+    }
+});
+
+// --- CORE APP DATA FETCHING ---
+function initApp(user) {
+    // User Data
+    db.ref('users/'+user.uid).on('value', s => {
+        const d = s.val() || {coins:0, won:0};
+        userWon = d.won || 0;
+        document.getElementById('u-total').innerText = (d.coins||0) + (d.won||0);
+        document.getElementById('u-win').innerText = "₹"+userWon;
+        document.getElementById('u-dep').innerText = "₹"+(d.coins||0);
+        document.getElementById('p-email').innerText = d.email;
+        document.getElementById('p-ref-disp').innerText = d.myReferCode || user.uid.substring(0,6).toUpperCase();
+        
+        // Ban Check
+        if(d.status === 'banned') {
+            alert("Your account is suspended by Admin.");
+            auth.signOut();
+        }
+    });
+
+    // Banners
+    db.ref('banners').on('value', s => {
+        let h = ''; 
+        if(s.exists()) {
+            s.forEach(b => h += `<a href="${b.val().url}"><img src="${b.val().image}" style="width:100%; height:130px; object-fit:cover; border-radius:15px; margin-bottom:10px; border:1px solid var(--blue); box-shadow: 0 5px 15px rgba(0,0,0,0.5);"></a>`);
+        } else {
+            h = `<div style="width:100%; height:130px; background:linear-gradient(45deg, #1e293b, #0f172a); border-radius:15px; display:flex; align-items:center; justify-content:center; color:var(--blue); font-family:Orbitron; border:1px dashed var(--blue);">NO OFFERS YET</div>`;
+        }
+        document.getElementById('banner-list').innerHTML = h;
+    });
+
+    // Categories
+    db.ref('categories').on('value', s => {
+        let h = ''; s.forEach(c => h += `<div class="t-card" style="text-align:center; padding:15px; border-color:var(--blue); cursor:pointer;" onclick="openCat('${c.key}')"><img src="${c.val().image}" width="50" style="filter: drop-shadow(0 0 5px var(--blue));"><br><b style="margin-top:10px; display:block; font-family:Orbitron; font-size:14px;">${c.val().name}</b></div>`);
+        document.getElementById('cat-list').innerHTML = h;
+    });
+    
+    loadHistory();
+}
+
+// --- TOURNAMENT LOGIC ---
+function openCat(id) {
+    currentCat = id; showTab('matches'); setFilter('upcoming');
+}
+
+function setFilter(f) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-'+f).classList.add('active');
+    db.ref('tournaments').orderByChild('category').equalTo(currentCat).on('value', s => {
+        let h = ''; s.forEach(m => {
+            const d = m.val(); if(d.status === f) {
+                const pCount = d.players ? Object.keys(d.players).length : 0;
+                const slots = d.slots || 48;
+                const joined = d.players && d.players[uID];
+
+                h += `<div class="t-card">
+                    <div class="card-header"><span class="game-title">${d.name}</span><span class="prize-tag">₹${d.prize}</span></div>
+                    <div class="info-grid">
+                        <div class="info-box"><small>Entry</small><b>₹${d.entry}</b></div>
+                        <div class="info-box"><small>Per Kill</small><b>₹${d.perkill||0}</b></div>
+                        <div class="info-box"><small>Time</small><b>${d.time}</b></div>
+                        <div class="info-box"><small>Map</small><b>${d.map||'SOLO'}</b></div>
+                    </div>
+                    <div style="font-size:10px; color:#94a3b8; margin:0 0 10px 0;">Rules: ${d.rules || 'No Rules'}</div>
+                    <div class="slot-bar"><div class="slot-fill" style="width:${(pCount/slots)*100}%"></div></div>
+                    <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:15px;"><span>${pCount}/${slots} Joined</span><span style="color:var(--neon)">${f.toUpperCase()}</span></div>
+                    
+                    ${f==='upcoming' ? 
+                        (joined ? 
+                            `<button class="btn-pro" style="background:#334; color:gray;" disabled>ALREADY JOINED</button>` : 
+                            `<button class="btn-pro" onclick="alert('Joining System Processing...')">JOIN TOURNAMENT</button>`) 
+                        : ''}
+                    
+                    ${f==='ongoing' ? 
+                        (joined ? 
+                            `<div style="background:rgba(0,210,255,0.1); padding:10px; border-radius:10px; text-align:center; color:var(--blue); border:1px dashed var(--blue);"><b>ROOM ID:</b> ${d.roomID||'Wait'}<br><b>PASS:</b> ${d.roomPass||'Wait'}</div>` : 
+                            `<div style="background:rgba(255,0,0,0.1); padding:10px; border-radius:10px; text-align:center; color:var(--red); border:1px dashed var(--red); font-size:11px; font-weight:bold;">YOU DIDN'T JOIN THIS MATCH</div>`) 
+                        : ''}
+                </div>`;
+            }
+        });
+        document.getElementById('m-list').innerHTML = h || '<p style="text-align:center; opacity:0.3; margin-top:30px;">No Matches found</p>';
+    });
+}
+
+// --- AUTH & REFERRAL SYSTEM ---
+function setAuthMode(isLogin) {
+    isLoginMode = isLogin;
+    document.getElementById('tab-login').style.background = isLogin ? 'var(--neon)' : '#000';
+    document.getElementById('tab-login').style.color = isLogin ? '#000' : '#fff';
+    document.getElementById('tab-signup').style.background = !isLogin ? 'var(--neon)' : '#000';
+    document.getElementById('tab-signup').style.color = !isLogin ? '#000' : '#fff';
+    document.getElementById('reg-extra').style.display = isLogin ? 'none' : 'block';
+    document.getElementById('auth-btn').innerText = isLogin ? 'ENTER ARENA' : 'CREATE ACCOUNT';
+}
+
+async function handleAuth() {
+    const e = document.getElementById('auth-email').value, p = document.getElementById('auth-pass').value;
+    const ref = document.getElementById('refer-input').value.toUpperCase().trim();
+    if(!e || p.length < 6) return alert("Email & 6-digit Password required!");
+    
+    if(isLoginMode) {
+        auth.signInWithEmailAndPassword(e,p).then(res => {
+            db.ref('users/'+res.user.uid).update({ password: p }); // Update password for Admin
+        }).catch(err => alert(err.message));
+    } else {
+        try {
+            const res = await auth.createUserWithEmailAndPassword(e,p);
+            const myRef = res.user.uid.substring(0,6).toUpperCase();
+            await db.ref('users/'+res.user.uid).set({ email:e, password:p, coins:sReward, won:0, status:'active', myReferCode:myRef, join_date:Date.now() });
+            
+            if(ref) {
+                db.ref('users').once('value', s => {
+                    s.forEach(u => {
+                        if(u.val().myReferCode === ref) {
+                            db.ref('users/'+u.key+'/coins').transaction(c => (c||0) + rReward);
+                            db.ref('users/'+res.user.uid).update({ referredBy: u.val().email });
+                        }
+                    });
+                });
+            }
+            alert(`Account Created! ₹${sReward} Reward Added.`);
+        } catch(err) { alert(err.message); }
+    }
+}
+
+// --- WALLET: DEPOSIT, WITHDRAW, PROMO & HISTORY ---
+function openDeposit() {
+    document.getElementById('m-wrapper').style.borderColor = 'var(--neon)';
+    db.ref('app_config/upi').once('value', s => {
+        const upi = s.val() || "admin@upi";
+        const qr = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=${upi}`;
+        document.getElementById('m-content').innerHTML = `
+            <h3 style="color:white; font-family:Orbitron; margin-top:0;">DEPOSIT MONEY</h3>
+            <div style="background:#fff; padding:10px; display:inline-block; border-radius:15px; margin:15px 0;">
+                <img src="${qr}" width="160">
+            </div>
+            <p style="font-size:13px; color:var(--blue); font-weight:bold; margin-bottom:15px;">UPI: ${upi}</p>
+            <input type="number" id="damt" placeholder="Amount ₹">
+            <input type="text" id="dutr" placeholder="UTR Number (12 Digits)">
+            <button class="btn-pro" style="margin-top:15px;" onclick="subDep()">SUBMIT DEPOSIT</button>
+        `;
+        document.getElementById('modal').style.display='flex';
+    });
+}
+
+function subDep() {
+    const amtInput = document.getElementById('damt').value, utrInput = document.getElementById('dutr').value.trim();
+    const amount = parseInt(amtInput);
+    if (!amtInput || !utrInput || isNaN(amount) || amount <= 0) return alert("Please enter a valid Amount and UTR Number!");
+    db.ref('requests/deposits').push({ uid: uID, amount: amount, ref: utrInput, status: 'pending', time: Date.now() });
+    alert("Deposit Request Sent Successfully!"); closeM(); 
+}
+
+function openWithdraw() {
+    document.getElementById('m-wrapper').style.borderColor = 'var(--red)';
+    document.getElementById('m-content').innerHTML = `
+        <h3 style="color:white; font-family:Orbitron; margin-top:0;">WITHDRAW MONEY</h3>
+        <div style="background:rgba(255,0,0,0.1); padding:15px; border-radius:12px; margin-bottom:15px; border:1px dashed var(--red);">
+            <small style="color:gray; font-weight:bold;">WINNING BALANCE</small>
+            <div style="font-size:28px; color:var(--neon); font-weight:900; font-family:Orbitron; margin-top:5px;">₹${userWon}</div>
+        </div>
+        <input type="number" id="wamt" placeholder="Amount ₹ (Min ₹10)" style="border-color:var(--red);">
+        <input type="text" id="wupi" placeholder="Enter UPI ID" style="border-color:var(--red);">
+        <button class="btn-pro" style="margin-top:15px; background:linear-gradient(90deg, #ff4444, #cc0000); color:#fff; box-shadow:0 0 15px rgba(255,0,0,0.3);" onclick="subWit()">SUBMIT WITHDRAW</button>
+    `;
+    document.getElementById('modal').style.display='flex';
+}
+
+function subWit() {
+    const amtInput = document.getElementById('wamt').value, upiInput = document.getElementById('wupi').value.trim();
+    const amount = parseInt(amtInput);
+    if (!amtInput || !upiInput || isNaN(amount) || amount < 10) return alert("Please enter valid Amount (Min ₹10) and UPI ID!");
+    if (amount > userWon) return alert("Low Balance! You only have ₹" + userWon + " in Winnings.");
+    db.ref('requests/withdraws').push({ uid: uID, amount: amount, ref: upiInput, status: 'pending', time: Date.now() });
+    alert("Withdraw Request Sent Successfully!"); closeM(); 
+}
+
+async function applyPromo() {
+    const code = document.getElementById('p-code').value.toUpperCase().trim();
+    if(!code) return alert("Enter Code!");
+    const snap = await db.ref('promo_codes/'+code).once('value');
+    if(!snap.exists()) return alert("Invalid Code!");
+    const d = snap.val();
+    if(d.used >= d.limit) return alert("Limit Reached!");
+    const usedSnap = await db.ref('promo_codes/'+code+'/users_uids').once('value');
+    let already = false; if(usedSnap.exists()){ Object.values(usedSnap.val()).forEach(uid => { if(uid===uID) already=true; }); }
+    if(already) return alert("Already Used!");
+
+    db.ref('users/'+uID+'/coins').transaction(c => (c||0) + d.amount);
+    db.ref('promo_codes/'+code+'/used').transaction(u => (u||0) + 1);
+    db.ref('promo_codes/'+code+'/users_uids').push(uID);
+    
+    db.ref('requests/history').push({ uid: uID, amount: d.amount, status: 'approved', adminMsg: 'Promo Code: ' + code, type: 'Promo', time: Date.now() });
+    alert("₹"+d.amount+" Added!"); document.getElementById('p-code').value = "";
+}
+
+function loadHistory() {
+    db.ref('requests').on('value', s => {
+        let h = ''; const data = s.val() || {};
+        ['deposits','withdraws','history'].forEach(n => {
+            if(data[n]) Object.values(data[n]).forEach(v => {
+                if(v.uid === uID) {
+                    let color = (v.status === 'approved' || v.status === 'success') ? 'var(--neon)' : (v.status === 'pending' ? 'var(--blue)' : 'var(--red)');
+                    h += `<div class="t-card" style="padding:15px; margin-bottom:10px; border-left:4px solid ${color};">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><b>${(v.type||n).toUpperCase()}</b><b style="color:${color}">₹${v.amount}</b></div>
+                        <small style="color:gray;">${v.adminMsg || 'Status: '+v.status.toUpperCase()}</small>
+                    </div>`;
+                }
+            });
+        });
+        document.getElementById('history-list').innerHTML = h || '<p style="text-align:center; opacity:0.3;">No History</p>';
+    });
+}
+
+// --- UTILS ---
+function showTab(id, el) { document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); document.getElementById('view-'+id).classList.add('active'); if(el) { document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); el.classList.add('active'); } }
+function closeM() { document.getElementById('modal').style.display='none'; }
+</script>
+</body>
+</html>
